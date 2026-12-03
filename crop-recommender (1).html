@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crop Recommender</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#EDF0E6;--surface:#FBFCF8;--ink:#1E2B22;--mute:#5B6A5F;--line:#CBD3C3;--green:#2F6B3A;--green-ink:#fff;--rain:#2B6C8F;--straw:#C99A1E;--bad:#9A4B2F;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121A15;--surface:#1B261F;--ink:#E7EEE3;--mute:#9DB0A2;--line:#32443A;--green:#6DBB7B;--green-ink:#0F1C13;--rain:#7DB6D6;--straw:#E3B948;--bad:#E08E6E}}
+:root[data-theme="dark"]{--bg:#121A15;--surface:#1B261F;--ink:#E7EEE3;--mute:#9DB0A2;--line:#32443A;--green:#6DBB7B;--green-ink:#0F1C13;--rain:#7DB6D6;--straw:#E3B948;--bad:#E08E6E}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:2rem;line-height:1.1;font-weight:800;margin:8px 0 6px;letter-spacing:-.02em}
+.lead{color:var(--mute);margin:0 0 20px;max-width:46ch}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend{font-weight:600;margin-bottom:8px;padding:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts label{padding:10px 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+.opts input:checked+span{font-weight:600}
+.opts label:has(input:checked){background:var(--green);border-color:var(--green);color:var(--green-ink)}
+.opts label:has(input:focus-visible){outline:3px solid var(--rain);outline-offset:2px}
+.rain{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.rain output{font-size:1.6rem;font-weight:800;color:var(--rain)}
+input[type=range]{width:100%;accent-color:var(--rain);margin:10px 0 0;height:32px}
+.scale{display:flex;justify-content:space-between;color:var(--mute);font-size:.8rem}
+.hint{color:var(--mute);font-size:.88rem;margin:6px 0 0}
+button.go{width:100%;padding:14px;font:inherit;font-weight:800;font-size:1.05rem;border:0;border-radius:12px;background:var(--green);color:var(--green-ink);cursor:pointer;min-height:48px}
+button.go:focus-visible{outline:3px solid var(--rain);outline-offset:2px}
+#out{margin-top:28px}
+.crop{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.crop:first-child{border-color:var(--green);border-width:2.5px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.name{font-size:1.25rem;font-weight:800}
+.pct{font-weight:800;font-size:1.25rem;color:var(--green)}
+.bar{height:8px;border-radius:4px;background:var(--line);margin:8px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);border-radius:4px}
+.crop ul{list-style:none;margin:0;padding:0;font-size:.93rem}
+.crop li{padding-left:1.4em;position:relative;margin:2px 0}
+.crop li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:800}
+.crop li.warn::before{content:"!";color:var(--bad)}
+.tip{margin:8px 0 0;font-size:.88rem;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+.empty{color:var(--mute)}
+.foot{margin-top:28px;font-size:.85rem;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>What should we plant?</h1>
+<p class="lead">Tell us about your field. We will rank the crops that fit best.</p>
+
+<fieldset><legend>Soil type</legend><div class="opts" id="soil"></div></fieldset>
+<fieldset><legend>Season</legend><div class="opts" id="season"></div></fieldset>
+<fieldset>
+<legend>Yearly rainfall</legend>
+<div class="rain"><output id="rv">800 mm</output>
+<input type="range" id="rain" min="200" max="2500" step="50" value="800" aria-label="Yearly rainfall in millimetres">
+<div class="scale"><span>Dry 200</span><span>Wet 2500</span></div></div>
+<p class="hint">Use your local yearly average if you know it.</p>
+</fieldset>
+<fieldset><legend>Water availability</legend><div class="opts" id="water"></div>
+<p class="hint">Irrigation means a well, canal, borewell or pond you can rely on.</p></fieldset>
+
+<button class="go" id="go" type="button">Show best crops</button>
+<section id="out" aria-live="polite"></section>
+
+<p class="foot">This is a guide based on general crop requirements. Check with your local agriculture office or Krishi Vigyan Kendra before you decide. Crop details live in the <code>CROPS</code> list in the page source, so your project team can edit them to match local conditions.</p>
+</main>
+
+<script>
+var SOILS=["Sandy","Loamy","Clay","Black","Red"];
+var SEASONS=["Monsoon (Kharif)","Winter (Rabi)","Summer (Zaid)"];
+var WATER=[["Rain only",1],["Some irrigation",2],["Assured irrigation",3]];
+// need: 1 low, 2 medium, 3 high. rain = [min,max] mm per year.
+var CROPS=[
+{n:"Rice",soil:["Clay","Loamy"],s:[0],rain:[1000,2500],need:3,tip:"Needs standing water. Best where fields can hold water."},
+{n:"Wheat",soil:["Loamy","Clay"],s:[1],rain:[450,900],need:2,tip:"Sow after the monsoon. Needs 3 to 4 irrigations."},
+{n:"Maize",soil:["Loamy","Sandy","Red"],s:[0,2],rain:[600,1100],need:2,tip:"Avoid waterlogged fields. Drain extra water quickly."},
+{n:"Sorghum (Jowar)",soil:["Black","Clay","Loamy"],s:[0,1],rain:[400,800],need:1,tip:"Hardy crop. Good for dry areas and fodder."},
+{n:"Pearl millet (Bajra)",soil:["Sandy","Red"],s:[0],rain:[300,600],need:1,tip:"Thrives in hot, dry, poor soils."},
+{n:"Finger millet (Ragi)",soil:["Red","Loamy"],s:[0],rain:[500,1000],need:1,tip:"Nutritious and tolerant of low rainfall."},
+{n:"Chickpea (Gram)",soil:["Loamy","Clay","Black"],s:[1],rain:[400,700],need:1,tip:"Grows on stored soil moisture. Avoid heavy irrigation."},
+{n:"Lentil",soil:["Loamy","Clay"],s:[1],rain:[350,650],need:1,tip:"Fixes nitrogen and improves soil for the next crop."},
+{n:"Groundnut",soil:["Sandy","Loamy","Red"],s:[0,2],rain:[500,1000],need:2,tip:"Needs loose soil so pods can form underground."},
+{n:"Soybean",soil:["Loamy","Clay","Black"],s:[0],rain:[600,1100],need:2,tip:"Needs good drainage. Fixes nitrogen."},
+{n:"Cotton",soil:["Black","Clay"],s:[0],rain:[600,1200],need:2,tip:"Deep soils work best. Watch for pests."},
+{n:"Sugarcane",soil:["Loamy","Clay","Black"],s:[0,1,2],rain:[1200,2000],need:3,tip:"Long crop (10 to 12 months) with high water use."},
+{n:"Mustard",soil:["Sandy","Loamy"],s:[1],rain:[250,500],need:1,tip:"Low-water winter oilseed. Good as a second crop."},
+{n:"Potato",soil:["Sandy","Loamy"],s:[1],rain:[500,750],need:3,tip:"Needs loose soil and regular light irrigation."},
+{n:"Tomato",soil:["Loamy","Sandy","Red"],s:[0,1,2],rain:[600,1100],need:2,tip:"Good cash crop. Needs steady moisture and staking."},
+{n:"Onion",soil:["Loamy","Sandy"],s:[1],rain:[350,750],need:2,tip:"Light, regular watering. Stop before harvest."},
+{n:"Sunflower",soil:["Loamy","Sandy","Black"],s:[0,2],rain:[500,800],need:2,tip:"Flexible sowing time. Deep roots handle short dry spells."},
+{n:"Watermelon",soil:["Sandy","Loamy"],s:[2],rain:[400,700],need:2,tip:"Loves sandy river-bed type soils and hot weather."}
+];
+
+function chips(id,items,name,def){
+  var h="";items.forEach(function(it,i){
+    var label=Array.isArray(it)?it[0]:it;
+    h+='<label><input type="radio" name="'+name+'" value="'+i+'"'+(i===def?' checked':'')+'><span>'+label+'</span></label>';
+  });
+  document.getElementById(id).innerHTML=h;
+}
+chips("soil",SOILS,"soil",1);chips("season",SEASONS,"season",0);chips("water",WATER,"water",0);
+
+var rain=document.getElementById("rain"),rv=document.getElementById("rv");
+rain.addEventListener("input",function(){rv.textContent=rain.value+" mm"});
+
+function val(n){return +document.querySelector('input[name="'+n+'"]:checked').value}
+
+function score(c,soil,season,mm,avail){
+  var why=[],pts=0,sc=SOILS[soil];
+  if(c.soil.indexOf(sc)>-1){pts+=30;why.push([1,"Suits "+sc.toLowerCase()+" soil"])}
+  else why.push([0,"Not ideal for "+sc.toLowerCase()+" soil (prefers "+c.soil.join(", ").toLowerCase()+")"]);
+  if(c.s.indexOf(season)>-1){pts+=25;why.push([1,"Right for this season"])}
+  else why.push([0,"Usually grown in "+c.s.map(function(i){return SEASONS[i].split(" ")[0].toLowerCase()}).join(" or ")+" season"]);
+  var lo=c.rain[0],hi=c.rain[1],w=hi-lo,f;
+  if(mm>=lo&&mm<=hi){f=1;why.push([1,"Rainfall fits ("+lo+" to "+hi+" mm)"])}
+  else{var d=mm<lo?lo-mm:mm-hi;f=Math.max(0,1-d/(w*0.6));
+    why.push([0,(mm<lo?"Rainfall is low":"Rainfall is high")+" for it (needs "+lo+" to "+hi+" mm)"])}
+  pts+=25*f;
+  var have=avail+1,gap=c.need-have;
+  if(gap<=0){pts+=20;why.push([1,c.need===1?"Needs little water":"Your water supply is enough"])}
+  else if(gap===1){pts+=8;why.push([0,"Needs more water than you have. Yield may drop"])}
+  else why.push([0,"Needs much more water than you have"]);
+  return{c:c,pts:Math.round(pts),why:why};
+}
+
+function run(){
+  var soil=val("soil"),season=val("season"),avail=val("water"),mm=+rain.value;
+  var res=CROPS.map(function(c){return score(c,soil,season,mm,avail)})
+    .sort(function(a,b){return b.pts-a.pts}).slice(0,5);
+  var out=document.getElementById("out");
+  if(res[0].pts<45){out.innerHTML='<p class="empty">No strong match for these conditions. Try a different season, or ask your local agriculture office about drought-tolerant or irrigated options.</p>';return}
+  var h='<h2 style="margin:0 0 12px;font-size:1.3rem">Best matches</h2>';
+  res.forEach(function(r){
+    if(r.pts<30)return;
+    h+='<article class="crop"><div class="top"><span class="name">'+r.c.n+'</span><span class="pct">'+r.pts+'%</span></div>'+
+    '<div class="bar"><i style="width:'+r.pts+'%"></i></div><ul>'+
+    r.why.map(function(x){return '<li'+(x[0]?'':' class="warn"')+'>'+x[1]+'</li>'}).join("")+
+    '</ul><p class="tip">'+r.c.tip+'</p></article>';
+  });
+  out.innerHTML=h;out.scrollIntoView({behavior:"smooth",block:"start"});
+}
+document.getElementById("go").addEventListener("click",run);
+</script>
+</body>
+</html>
